@@ -345,3 +345,34 @@ ALTER TABLE public.requests_singleslot  DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_logs           DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications        DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_device_tokens   DISABLE ROW LEVEL SECURITY;
+
+
+
+
+-- 1. Replace all 9 powers with exact feature/action powers
+INSERT INTO public.powers (id, power_name, description) VALUES
+  (1, 'view_today_schedule',      'Page A: View today''s classes and all rooms grid'),
+  (2, 'find_available_room',      'Page B: Search free rooms across a time window'),
+  (3, 'manage_my_classes',        'Page M: View own classes and toggle ON/OFF or cancel range'),
+  (4, 'request_single_slot',      'Page T (Ts): Send single-slot room booking requests'),
+  (5, 'request_weekly_timetable', 'Page T (Tb): Submit and edit weekly timetable requests'),
+  (6, 'approve_requests',         'Page R: Approve, reject, or offer alternate rooms'),
+  (7, 'direct_allot',             'Page DA: Directly allot single or weekly slots'),
+  (8, 'master_override',          'Page MO: Block rooms with override, cancel slots & notify'),
+  (9, 'admin_delete_maintenance', 'Admin: Directly delete allotments & toggle room maintenance')
+ON CONFLICT (id) DO UPDATE
+SET power_name  = EXCLUDED.power_name,
+    description = EXCLUDED.description;
+
+-- 2. Update default power_ids on each role profile table
+ALTER TABLE public.student_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1, 2, 3]::SMALLINT[];
+
+ALTER TABLE public.cr_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1, 2, 3, 4, 5]::SMALLINT[];
+
+ALTER TABLE public.professor_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1, 2, 3, 4]::SMALLINT[];
+
+ALTER TABLE public.admin_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9]::SMALLINT[];

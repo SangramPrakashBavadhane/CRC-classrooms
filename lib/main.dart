@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/app_theme.dart';
 import 'core/supabase_config.dart';
 import 'features/auth/connection_check_screen.dart';
+import 'features/home/app_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,11 +32,10 @@ class CrcApp extends StatelessWidget {
     return MaterialApp(
       title: 'CRC Smart Classroom',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF1E3A5F),
-      ),
-      home: ConnectionCheckScreen(initError: initError),
+      theme: AppTheme.lightTheme(),
+      home: initError != null
+          ? ConnectionCheckScreen(initError: initError)
+          : const AppShell(),
     );
   }
 }
