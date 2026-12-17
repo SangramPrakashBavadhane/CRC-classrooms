@@ -1,0 +1,250 @@
+-- =====================================================================
+-- dummy2.txt: Full-week Timetable (CSE Sem 3 B in Room 2-1),
+-- Single-slot bookings, and 1 Master Override with ZERO overlaps in scheduled_slots.
+-- Prerequisite: dummy.txt must already be run.
+-- =====================================================================
+
+-- 1. Allow 'OVERRIDE' alongside 'WEEKLY' and 'SINGLE' in scheduled_slots
+ALTER TABLE public.scheduled_slots
+  DROP CONSTRAINT IF EXISTS scheduled_slots_source_type_check;
+
+ALTER TABLE public.scheduled_slots
+  ADD CONSTRAINT scheduled_slots_source_type_check
+  CHECK (source_type IN ('WEEKLY', 'SINGLE', 'OVERRIDE'));
+
+DO $$
+DECLARE
+  v_today           DATE := (now() AT TIME ZONE 'Asia/Kolkata')::DATE;
+  v_cse_dept_id     UUID;
+  v_sec_cse_3b      UUID;
+
+  v_cr_person_id    UUID;
+  v_prof_person_id  UUID;
+  v_admin_person_id UUID;
+
+  v_r01 UUID;
+  v_r21 UUID;
+  v_r24 UUID;
+  v_r32 UUID;
+  v_r44 UUID;
+
+  v_batch_id        UUID := gen_random_uuid();
+  v_d               DATE;
+  v_dow             SMALLINT;
+BEGIN
+  -- 2. Lookup users from dummy.txt
+  SELECT id INTO v_cr_person_id    FROM public.persons WHERE email = 'rohan.cr@vnit.ac.in';
+  SELECT id INTO v_prof_person_id  FROM public.persons WHERE email = 'kulkarni.prof@vnit.ac.in';
+  SELECT id INTO v_admin_person_id FROM public.persons WHERE email = 'admin.crc@vnit.ac.in';
+
+  IF v_cr_person_id IS NULL OR v_prof_person_id IS NULL OR v_admin_person_id IS NULL THEN
+    RAISE EXCEPTION 'Run dummy.txt first so Rohan Deshmukh, Dr. S. Kulkarni, and CRC Admin exist.';
+  END IF;
+
+  -- 3. Clean previous test schedule/request rows so zero-overlap state is guaranteed
+  DELETE FROM public.scheduled_slots;
+  DELETE FROM public.master_overrides;
+  DELETE FROM public.requests_weekly_tt;
+  DELETE FROM public.requests_singleslot;
+  DELETE FROM public.weekly_allotments;
+
+  -- 4. Lookup CSE Year 2 Sem 3 Sec B & rooms
+  SELECT id INTO v_cse_dept_id FROM public.departments WHERE short_code = 'CSE';
+  SELECT id INTO v_sec_cse_3b  FROM public.sections
+    WHERE department_id = v_cse_dept_id AND year = 2 AND semester = 3 AND section_name = 'B';
+
+  SELECT id INTO v_r01 FROM public.rooms WHERE building = 'CRC' AND room_code = '0-1';
+  SELECT id INTO v_r21 FROM public.rooms WHERE building = 'CRC' AND room_code = '2-1';
+  SELECT id INTO v_r24 FROM public.rooms WHERE building = 'CRC' AND room_code = '2-4';
+  SELECT id INTO v_r32 FROM public.rooms WHERE building = 'CRC' AND room_code = '3-2';
+  SELECT id INTO v_r44 FROM public.rooms WHERE building = 'CRC' AND room_code = '4-4';
+
+  -- Room capacity & maintenance variety
+  UPDATE public.rooms SET capacity = 120 WHERE id = v_r01;
+  UPDATE public.rooms SET capacity = 30  WHERE id = v_r44;
+  UPDATE public.rooms
+     SET is_active_permanent = false,
+         maintenance_note    = 'Projector repair'
+   WHERE id = v_r24;
+
+  -- =====================================================================
+  -- 5. Full Week Timetable of 1 Section (CSE Sem 3 B) in 1 Classroom (Room 2-1)
+  --    Inserted as APPROVED in requests_weekly_tt AND active in weekly_allotments
+  -- =====================================================================
+  -- Mon..Sat: 3 slots/day in Room 2-1 (09-10, 11-12, 14-15); Sun: 10-11
+  FOR v_dow IN 1..7 LOOP
+    IF v_dow <= 6 THEN
+      -- Morning 09:00-10:00
+      INSERT INTO public.requests_weekly_tt (
+        batch_id, request_type, requester_person_id, room_id, section_id,
+        incharge_person_id, day_of_week, start_time, end_time,
+        course_or_subject, status, reviewed_by, remark
+      ) VALUES (
+        v_batch_id, 'ADD', v_cr_person_id, v_r21, v_sec_cse_3b,
+        v_prof_person_id, v_dow, '09:00:00', '10:00:00',
+        'Data Structures', 'APPROVED', v_admin_person_id, 'Full week TT'
+      );
+      INSERT INTO public.weekly_allotments (
+        room_id, day_of_week, start_time, end_time,
+        course_or_subject, section_id, incharge_person_id, is_active, created_by
+      ) VALUES (
+        v_r21, v_dow, '09:00:00', '10:00:00',
+        'Data Structures', v_sec_cse_3b, v_prof_person_id, true, v_admin_person_id
+      );
+
+      -- Late Morning 11:00-12:00
+      INSERT INTO public.requests_weekly_tt (
+        batch_id, request_type, requester_person_id, room_id, section_id,
+        incharge_person_id, day_of_week, start_time, end_time,
+        course_or_subject, status, reviewed_by, remark
+      ) VALUES (
+        v_batch_id, 'ADD', v_cr_person_id, v_r21, v_sec_cse_3b,
+        v_prof_person_id, v_dow, '11:00:00', '12:00:00',
+        'Operating Systems', 'APPROVED', v_admin_person_id, 'Full week TT'
+      );
+      INSERT INTO public.weekly_allotments (
+        room_id, day_of_week, start_time, end_time,
+        course_or_subject, section_id, incharge_person_id, is_active, created_by
+      ) VALUES (
+        v_r21, v_dow, '11:00:00', '12:00:00',
+        'Operating Systems', v_sec_cse_3b, v_prof_person_id, true, v_admin_person_id
+      );
+
+      -- Afternoon 14:00-15:00
+      INSERT INTO public.requests_weekly_tt (
+        batch_id, request_type, requester_person_id, room_id, section_id,
+        incharge_person_id, day_of_week, start_time, end_time,
+        course_or_subject, status, reviewed_by, remark
+      ) VALUES (
+        v_batch_id, 'ADD', v_cr_person_id, v_r21, v_sec_cse_3b,
+        v_prof_person_id, v_dow, '14:00:00', '15:00:00',
+        'DBMS', 'APPROVED', v_admin_person_id, 'Full week TT'
+      );
+      INSERT INTO public.weekly_allotments (
+        room_id, day_of_week, start_time, end_time,
+        course_or_subject, section_id, incharge_person_id, is_active, created_by
+      ) VALUES (
+        v_r21, v_dow, '14:00:00', '15:00:00',
+        'DBMS', v_sec_cse_3b, v_prof_person_id, true, v_admin_person_id
+      );
+    ELSE
+      -- Sunday 10:00-11:00
+      INSERT INTO public.requests_weekly_tt (
+        batch_id, request_type, requester_person_id, room_id, section_id,
+        incharge_person_id, day_of_week, start_time, end_time,
+        course_or_subject, status, reviewed_by, remark
+      ) VALUES (
+        v_batch_id, 'ADD', v_cr_person_id, v_r21, v_sec_cse_3b,
+        v_prof_person_id, v_dow, '10:00:00', '11:00:00',
+        'Coding Club Tutorial', 'APPROVED', v_admin_person_id, 'Full week TT'
+      );
+      INSERT INTO public.weekly_allotments (
+        room_id, day_of_week, start_time, end_time,
+        course_or_subject, section_id, incharge_person_id, is_active, created_by
+      ) VALUES (
+        v_r21, v_dow, '10:00:00', '11:00:00',
+        'Coding Club Tutorial', v_sec_cse_3b, v_prof_person_id, true, v_admin_person_id
+      );
+    END IF;
+  END LOOP;
+
+  -- =====================================================================
+  -- 6. Materialize 7-day rolling window (Today..Today+6) into scheduled_slots
+  -- =====================================================================
+  FOR i IN 0..6 LOOP
+    v_d   := v_today + i;
+    v_dow := EXTRACT(ISODOW FROM v_d)::SMALLINT;
+
+    INSERT INTO public.scheduled_slots (
+      room_id, slot_date, start_time, end_time,
+      source_type, weekly_allotment_id, course_or_purpose,
+      section_id, incharge_person_id, organizer_person_id, is_toggled_off
+    )
+    SELECT
+      wa.room_id,
+      v_d,
+      wa.start_time,
+      wa.end_time,
+      'WEEKLY',
+      wa.id,
+      wa.course_or_subject,
+      wa.section_id,
+      wa.incharge_person_id,
+      wa.created_by,
+      false
+    FROM public.weekly_allotments wa
+    WHERE wa.day_of_week = v_dow
+      AND wa.is_active = true
+    ON CONFLICT (weekly_allotment_id, slot_date) DO NOTHING;
+  END LOOP;
+
+  -- =====================================================================
+  -- 7. Approved Single-Slot Bookings (non-overlapping in other rooms)
+  -- =====================================================================
+  -- Today, Room 3-2, 15:00-17:00
+  INSERT INTO public.requests_singleslot (
+    requester_person_id, room_id, section_id, incharge_person_id,
+    target_date, start_time, end_time, purpose, status, reviewed_by, remark
+  ) VALUES (
+    v_cr_person_id, v_r32, v_sec_cse_3b, v_cr_person_id,
+    v_today, '15:00:00', '17:00:00', 'DSA Extra Session',
+    'APPROVED', v_admin_person_id, 'Approved single slot'
+  );
+  INSERT INTO public.scheduled_slots (
+    room_id, slot_date, start_time, end_time,
+    source_type, weekly_allotment_id, course_or_purpose,
+    section_id, incharge_person_id, organizer_person_id, is_toggled_off
+  ) VALUES (
+    v_r32, v_today, '15:00:00', '17:00:00',
+    'SINGLE', NULL, 'DSA Extra Session',
+    v_sec_cse_3b, v_cr_person_id, v_cr_person_id, false
+  );
+
+  -- Tomorrow, Room 0-1, 09:00-11:00
+  INSERT INTO public.requests_singleslot (
+    requester_person_id, room_id, section_id, incharge_person_id,
+    target_date, start_time, end_time, purpose, status, reviewed_by, remark
+  ) VALUES (
+    v_prof_person_id, v_r01, v_sec_cse_3b, v_prof_person_id,
+    (v_today + 1), '09:00:00', '11:00:00', 'AI Guest Seminar',
+    'APPROVED', v_admin_person_id, 'Approved single slot'
+  );
+  INSERT INTO public.scheduled_slots (
+    room_id, slot_date, start_time, end_time,
+    source_type, weekly_allotment_id, course_or_purpose,
+    section_id, incharge_person_id, organizer_person_id, is_toggled_off
+  ) VALUES (
+    v_r01, (v_today + 1), '09:00:00', '11:00:00',
+    'SINGLE', NULL, 'AI Guest Seminar',
+    v_sec_cse_3b, v_prof_person_id, v_prof_person_id, false
+  );
+
+  -- =====================================================================
+  -- 8. Single Master Override on 1 day of the week (Tomorrow, Room 2-1, 13:00-16:00)
+  --    Removes overlapping classes from scheduled_slots, then inserts OVERRIDE!
+  -- =====================================================================
+  INSERT INTO public.master_overrides (
+    room_id, start_date, end_date, start_time, end_time, reason, created_by
+  ) VALUES (
+    v_r21, (v_today + 1), (v_today + 1), '13:00:00', '16:00:00',
+    'Mid-Sem Exam', v_admin_person_id
+  );
+
+  -- Cancel (remove) any overlapping WEEKLY / SINGLE slots in scheduled_slots
+  DELETE FROM public.scheduled_slots
+  WHERE room_id = v_r21
+    AND slot_date = (v_today + 1)
+    AND start_time < '16:00:00'
+    AND end_time > '13:00:00';
+
+  -- Insert the OVERRIDE slot directly into scheduled_slots (zero overlaps!)
+  INSERT INTO public.scheduled_slots (
+    room_id, slot_date, start_time, end_time,
+    source_type, weekly_allotment_id, course_or_purpose,
+    section_id, incharge_person_id, organizer_person_id, is_toggled_off
+  ) VALUES (
+    v_r21, (v_today + 1), '13:00:00', '16:00:00',
+    'OVERRIDE', NULL, 'Mid-Sem Exam',
+    NULL, v_admin_person_id, v_admin_person_id, false
+  );
+END $$;
