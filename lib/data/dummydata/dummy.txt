@@ -1,0 +1,192 @@
+DO $$
+DECLARE
+  v_cse_dept_id UUID;
+  v_cse_sec_b_id UUID;
+  v_student_id UUID;
+  v_cr_id UUID;
+  v_prof_id UUID;
+  v_admin_id UUID;
+BEGIN
+  -- 1. Fetch existing CSE department and CSE Year 2 Sem 3 Sec B
+  SELECT id INTO v_cse_dept_id
+  FROM public.departments
+  WHERE short_code = 'CSE';
+
+  SELECT id INTO v_cse_sec_b_id
+  FROM public.sections
+  WHERE department_id = v_cse_dept_id
+    AND year = 2 AND semester = 3 AND section_name = 'B';
+
+  -- 2. Normal User (no profile linked -> defaults to normal powers)
+  IF NOT EXISTS (SELECT 1 FROM public.persons WHERE email = 'aarav.normal@vnit.ac.in') THEN
+    INSERT INTO public.persons (full_name, email, phone)
+    VALUES ('Aarav Patel', 'aarav.normal@vnit.ac.in', '9876500001');
+  END IF;
+
+  -- 3. Student (linked to student_profiles -> CSE Sem 3 Sec B)
+  IF NOT EXISTS (SELECT 1 FROM public.persons WHERE email = 'neha.student@vnit.ac.in') THEN
+    INSERT INTO public.student_profiles (section_id, code)
+    VALUES (v_cse_sec_b_id, 'STU-101')
+    RETURNING id INTO v_student_id;
+
+    INSERT INTO public.persons (full_name, email, phone, student_profile_id)
+    VALUES ('Neha Joshi', 'neha.student@vnit.ac.in', '9876500002', v_student_id);
+  END IF;
+
+  -- 4. CR (linked to cr_profiles, APPROVED, login code = CR-111)
+  IF NOT EXISTS (SELECT 1 FROM public.persons WHERE email = 'rohan.cr@vnit.ac.in') THEN
+    INSERT INTO public.cr_profiles (section_id, code, status)
+    VALUES (v_cse_sec_b_id, 'CR-111', 'APPROVED')
+    RETURNING id INTO v_cr_id;
+
+    INSERT INTO public.persons (full_name, email, phone, cr_profile_id)
+    VALUES ('Rohan Deshmukh', 'rohan.cr@vnit.ac.in', '9876500003', v_cr_id);
+  END IF;
+
+  -- 5. Professor (linked to professor_profiles, APPROVED, login code = PROF-222)
+  IF NOT EXISTS (SELECT 1 FROM public.persons WHERE email = 'kulkarni.prof@vnit.ac.in') THEN
+    INSERT INTO public.professor_profiles (department_id, designation, code, status)
+    VALUES (v_cse_dept_id, 'Associate Professor', 'PROF-222', 'APPROVED')
+    RETURNING id INTO v_prof_id;
+
+    INSERT INTO public.persons (full_name, email, phone, professor_profile_id)
+    VALUES ('Dr. S. Kulkarni', 'kulkarni.prof@vnit.ac.in', '9876500004', v_prof_id);
+  END IF;
+
+  -- 6. Admin (linked to admin_profiles, APPROVED, login code = ADMIN-999)
+  IF NOT EXISTS (SELECT 1 FROM public.persons WHERE email = 'admin.crc@vnit.ac.in') THEN
+    INSERT INTO public.admin_profiles (code, status)
+    VALUES ('ADMIN-999', 'APPROVED')
+    RETURNING id INTO v_admin_id;
+
+    INSERT INTO public.persons (full_name, email, phone, admin_profile_id)
+    VALUES ('CRC Admin', 'admin.crc@vnit.ac.in', '9876500005', v_admin_id);
+  END IF;
+END $$;
+
+
+// this is after changing the powers,
+
+-- 1. Replace `powers` table with ONLY the 7 powers matching Home tiles
+INSERT INTO public.powers (id, power_name, description) VALUES
+  (1, 'view_schedule',            'View Schedule page'),
+  (2, 'find_available_rooms',     'Find Available Rooms page'),
+  (3, 'approval_page',            'Approval Page'),
+  (4, 'my_requests',              'Requests Page (for requester)'),
+  (5, 'request_single_slot',      'Request Single Slot page'),
+  (6, 'request_weekly_timetable', 'Request Weekly Timetable page'),
+  (7, 'request_for_position',     'Request for Position page')
+ON CONFLICT (id) DO UPDATE
+SET power_name  = EXCLUDED.power_name,
+    description = EXCLUDED.description;
+
+DELETE FROM public.powers WHERE id > 7;
+
+-- 2. Give ALL 7 powers {1..7} to every existing dummy row + defaults for now
+UPDATE public.student_profiles   SET power_ids = ARRAY[1,2,3,4,5,6,7]::SMALLINT[];
+UPDATE public.cr_profiles        SET power_ids = ARRAY[1,2,3,4,5,6,7]::SMALLINT[];
+UPDATE public.professor_profiles SET power_ids = ARRAY[1,2,3,4,5,6,7]::SMALLINT[];
+UPDATE public.admin_profiles     SET power_ids = ARRAY[1,2,3,4,5,6,7]::SMALLINT[];
+
+ALTER TABLE public.student_profiles   ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7]::SMALLINT[];
+ALTER TABLE public.cr_profiles        ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7]::SMALLINT[];
+ALTER TABLE public.professor_profiles ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7]::SMALLINT[];
+ALTER TABLE public.admin_profiles     ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7]::SMALLINT[];
+
+-- 3. Backend Login RPC: verifies Name + Code against DB & returns power_ids
+CREATE OR REPLACE FUNCTION public.login_with_role(
+  p_role TEXT,
+  p_name TEXT,
+  p_code TEXT DEFAULT ''
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_role TEXT := UPPER(TRIM(p_role));
+  v_person RECORD;
+  v_sec_label TEXT;
+BEGIN
+  IF v_role = 'GUEST' THEN
+    RETURN jsonb_build_object(
+      'person_id', 'guest',
+      'full_name', COALESCE(NULLIF(TRIM(p_name), ''), 'Guest User'),
+      'email', '-',
+      'phone', '-',
+      'role_label', 'Guest',
+      'section_label', NULL,
+      'power_ids', ARRAY[1,2,3,4,5,6,7]::SMALLINT[]
+    );
+  END IF;
+
+  IF v_role = 'CR' THEN
+    SELECT p.id, p.full_name, p.email, p.phone, cr.power_ids,
+           d.short_code || ' · Year ' || s.year || ' · Sem ' || s.semester || ' · Sec ' || s.section_name AS sec_label
+    INTO v_person
+    FROM public.persons p
+    JOIN public.cr_profiles cr ON cr.id = p.cr_profile_id
+    JOIN public.sections s ON s.id = cr.section_id
+    JOIN public.departments d ON d.id = s.department_id
+    WHERE LOWER(TRIM(p.full_name)) = LOWER(TRIM(p_name))
+      AND LOWER(TRIM(cr.code)) = LOWER(TRIM(p_code))
+      AND cr.status = 'APPROVED'
+    LIMIT 1;
+
+  ELSIF v_role = 'PROFESSOR' THEN
+    SELECT p.id, p.full_name, p.email, p.phone, pr.power_ids,
+           d.short_code || COALESCE(' · ' || pr.designation, '') AS sec_label
+    INTO v_person
+    FROM public.persons p
+    JOIN public.professor_profiles pr ON pr.id = p.professor_profile_id
+    JOIN public.departments d ON d.id = pr.department_id
+    WHERE LOWER(TRIM(p.full_name)) = LOWER(TRIM(p_name))
+      AND LOWER(TRIM(pr.code)) = LOWER(TRIM(p_code))
+      AND pr.status = 'APPROVED'
+    LIMIT 1;
+
+  ELSIF v_role = 'ADMIN' THEN
+    SELECT p.id, p.full_name, p.email, p.phone, ad.power_ids,
+           NULL::TEXT AS sec_label
+    INTO v_person
+    FROM public.persons p
+    JOIN public.admin_profiles ad ON ad.id = p.admin_profile_id
+    WHERE LOWER(TRIM(p.full_name)) = LOWER(TRIM(p_name))
+      AND LOWER(TRIM(ad.code)) = LOWER(TRIM(p_code))
+      AND ad.status = 'APPROVED'
+    LIMIT 1;
+
+  ELSIF v_role = 'STUDENT' THEN
+    SELECT p.id, p.full_name, p.email, p.phone, st.power_ids,
+           d.short_code || ' · Year ' || s.year || ' · Sem ' || s.semester || ' · Sec ' || s.section_name AS sec_label
+    INTO v_person
+    FROM public.persons p
+    JOIN public.student_profiles st ON st.id = p.student_profile_id
+    JOIN public.sections s ON s.id = st.section_id
+    JOIN public.departments d ON d.id = s.department_id
+    WHERE LOWER(TRIM(p.full_name)) = LOWER(TRIM(p_name))
+      AND LOWER(TRIM(st.code)) = LOWER(TRIM(p_code))
+    LIMIT 1;
+
+  ELSE
+    RAISE EXCEPTION 'Unsupported role: %', p_role;
+  END IF;
+
+  IF v_person IS NULL THEN
+    RAISE EXCEPTION 'Invalid name or access code (or role not approved).';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'person_id', v_person.id,
+    'full_name', v_person.full_name,
+    'email', v_person.email,
+    'phone', COALESCE(v_person.phone, '-'),
+    'role_label', INITCAP(LOWER(v_role)),
+    'section_label', v_person.sec_label,
+    'power_ids', v_person.power_ids
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.login_with_role(TEXT, TEXT, TEXT) TO anon, authenticated;

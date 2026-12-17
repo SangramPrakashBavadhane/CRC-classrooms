@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/powers.dart';
 import '../../core/session_provider.dart';
+import '../auth/login_page.dart';
 
-/// Profile tab: displays identity, role, active features, and logout placeholder.
+/// Profile tab: displays logged-in person details, DB power IDs, and Logout.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -25,7 +26,9 @@ class ProfileScreen extends ConsumerWidget {
                     CircleAvatar(
                       radius: 26,
                       child: Text(
-                        session.displayName.substring(0, 1).toUpperCase(),
+                        session.displayName.isEmpty
+                            ? 'U'
+                            : session.displayName.substring(0, 1).toUpperCase(),
                         style: const TextStyle(fontSize: 20),
                       ),
                     ),
@@ -52,12 +55,12 @@ class ProfileScreen extends ConsumerWidget {
                 _InfoRow(icon: Icons.email_outlined, label: 'Email', value: session.email),
                 const SizedBox(height: 8),
                 _InfoRow(icon: Icons.phone_outlined, label: 'Phone', value: session.phone),
-                if (session.crSectionLabel != null) ...[
+                if (session.sectionLabel != null) ...[
                   const SizedBox(height: 8),
                   _InfoRow(
                     icon: Icons.groups_outlined,
                     label: 'Section',
-                    value: session.crSectionLabel!,
+                    value: session.sectionLabel!,
                   ),
                 ],
               ],
@@ -72,7 +75,7 @@ class ProfileScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Enabled Features (${session.powers.length})',
+                  'DB Power IDs: ${session.powerIds}',
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 const SizedBox(height: 10),
@@ -94,10 +97,11 @@ class ProfileScreen extends ConsumerWidget {
         const SizedBox(height: 16),
         OutlinedButton.icon(
           onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Logout will sign out of Supabase Auth in Part 4.'),
-              ),
+            ref.read(sessionProvider.notifier).clear();
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(builder: (_) => const LoginPage()),
+              (_) => false,
             );
           },
           icon: const Icon(Icons.logout),
