@@ -389,7 +389,14 @@ class _FindAvailableRoomsPageState
                                             context,
                                             MaterialPageRoute(
                                               builder: (_) =>
-                                                  const RequestSingleSlotPage(),
+                                                  RequestSingleSlotPage(
+                                                prefilledBuilding: r.building,
+                                                prefilledRoomCode: r.roomCode,
+                                                prefilledDate: _selectedDate,
+                                                prefilledFromMinutes:
+                                                    _fromMinutes,
+                                                prefilledToMinutes: _toMinutes,
+                                              ),
                                             ),
                                           );
                                         },
