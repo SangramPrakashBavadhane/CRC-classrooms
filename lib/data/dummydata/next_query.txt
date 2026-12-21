@@ -1,0 +1,164 @@
+-- 1. Register Power 8 ('manage_my_classes')
+INSERT INTO public.powers (id, power_name, description)
+VALUES (8, 'manage_my_classes', 'View scheduled classes and cancel slots (one-way OFF)')
+ON CONFLICT (id) DO UPDATE
+SET power_name  = EXCLUDED.power_name,
+    description = EXCLUDED.description;
+
+-- 2. Add Power 8 to all existing profiles & update table defaults
+UPDATE public.student_profiles
+SET power_ids = array_append(power_ids, 8::SMALLINT)
+WHERE NOT (8::SMALLINT = ANY(power_ids));
+
+UPDATE public.cr_profiles
+SET power_ids = array_append(power_ids, 8::SMALLINT)
+WHERE NOT (8::SMALLINT = ANY(power_ids));
+
+UPDATE public.professor_profiles
+SET power_ids = array_append(power_ids, 8::SMALLINT)
+WHERE NOT (8::SMALLINT = ANY(power_ids));
+
+UPDATE public.admin_profiles
+SET power_ids = array_append(power_ids, 8::SMALLINT)
+WHERE NOT (8::SMALLINT = ANY(power_ids));
+
+ALTER TABLE public.student_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1, 2, 3, 4, 5, 6, 7, 8]::SMALLINT[];
+ALTER TABLE public.cr_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1, 2, 3, 4, 5, 6, 7, 8]::SMALLINT[];
+ALTER TABLE public.professor_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1, 2, 3, 4, 5, 6, 7, 8]::SMALLINT[];
+ALTER TABLE public.admin_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1, 2, 3, 4, 5, 6, 7, 8]::SMALLINT[];
+
+
+-- 3. Update login_with_role so GUEST automatically gets all powers from public.powers (including 8+)
+CREATE OR REPLACE FUNCTION public.login_with_role(
+  p_role TEXT,
+  p_name TEXT,
+  p_code TEXT DEFAULT ''
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_role TEXT := UPPER(TRIM(p_role));
+  v_person RECORD;
+  v_guest_powers SMALLINT[];
+BEGIN
+  IF v_role = 'GUEST' THEN
+    SELECT ARRAY(SELECT id FROM public.powers ORDER BY id)::SMALLINT[]
+    INTO v_guest_powers;
+
+    RETURN jsonb_build_object(
+      'person_id', 'guest',
+      'full_name', COALESCE(NULLIF(TRIM(p_name), ''), 'Guest User'),
+      'email', '-',
+      'phone', '-',
+      'role_label', 'Guest',
+      'section_label', NULL,
+      'power_ids', v_guest_powers
+    );
+  END IF;
+
+  IF v_role = 'CR' THEN
+    SELECT p.id, p.full_name, p.email, p.phone, cr.power_ids,
+           d.short_code || ' · Year ' || s.year || ' · Sem ' || s.semester || ' · Sec ' || s.section_name AS sec_label
+    INTO v_person
+    FROM public.persons p
+    JOIN public.cr_profiles cr ON cr.id = p.cr_profile_id
+    JOIN public.sections s ON s.id = cr.section_id
+    JOIN public.departments d ON d.id = s.department_id
+    WHERE LOWER(TRIM(p.full_name)) = LOWER(TRIM(p_name))
+      AND LOWER(TRIM(cr.code)) = LOWER(TRIM(p_code))
+      AND cr.status = 'APPROVED'
+    LIMIT 1;
+  ELSIF v_role = 'PROFESSOR' THEN
+    SELECT p.id, p.full_name, p.email, p.phone, pr.power_ids,
+           d.short_code || COALESCE(' · ' || pr.designation, '') AS sec_label
+    INTO v_person
+    FROM public.persons p
+    JOIN public.professor_profiles pr ON pr.id = p.professor_profile_id
+    JOIN public.departments d ON d.id = pr.department_id
+    WHERE LOWER(TRIM(p.full_name)) = LOWER(TRIM(p_name))
+      AND LOWER(TRIM(pr.code)) = LOWER(TRIM(p_code))
+      AND pr.status = 'APPROVED'
+    LIMIT 1;
+  ELSIF v_role = 'ADMIN' THEN
+    SELECT p.id, p.full_name, p.email, p.phone, ad.power_ids,
+           NULL::TEXT AS sec_label
+    INTO v_person
+    FROM public.persons p
+    JOIN public.admin_profiles ad ON ad.id = p.admin_profile_id
+    WHERE LOWER(TRIM(p.full_name)) = LOWER(TRIM(p_name))
+      AND LOWER(TRIM(ad.code)) = LOWER(TRIM(p_code))
+      AND ad.status = 'APPROVED'
+    LIMIT 1;
+  ELSIF v_role = 'STUDENT' THEN
+    SELECT p.id, p.full_name, p.email, p.phone, st.power_ids,
+           d.short_code || ' · Year ' || s.year || ' · Sem ' || s.semester || ' · Sec ' || s.section_name AS sec_label
+    INTO v_person
+    FROM public.persons p
+    JOIN public.student_profiles st ON st.id = p.student_profile_id
+    JOIN public.sections s ON s.id = st.section_id
+    JOIN public.departments d ON d.id = s.department_id
+    WHERE LOWER(TRIM(p.full_name)) = LOWER(TRIM(p_name))
+      AND LOWER(TRIM(st.code)) = LOWER(TRIM(p_code))
+    LIMIT 1;
+  ELSE
+    RAISE EXCEPTION 'Unsupported role: %', p_role;
+  END IF;
+
+  IF v_person IS NULL THEN
+    RAISE EXCEPTION 'Invalid name or access code (or role not approved).';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'person_id', v_person.id,
+    'full_name', v_person.full_name,
+    'email', v_person.email,
+    'phone', COALESCE(v_person.phone, '-'),
+    'role_label', INITCAP(LOWER(v_role)),
+    'section_label', v_person.sec_label,
+    'power_ids', v_person.power_ids
+  );
+END;
+$$;
+
+
+-- 1. Register Powers 10, 11, 12
+INSERT INTO public.powers (id, power_name, description) VALUES
+  (10, 'master_override',   'Block rooms/floors for up to 7 days, cancel classes & notify'),
+  (11, 'room_maintenance',  'Toggle rooms active/maintenance and admin-cancel slots'),
+  (12, 'view_slot_details', 'Tap occupied/blocked schedule cells to view full details')
+ON CONFLICT (id) DO UPDATE
+SET power_name  = EXCLUDED.power_name,
+    description = EXCLUDED.description;
+
+-- 2. Grant Powers 10, 11, 12 to all existing profiles & update defaults
+DO $$
+DECLARE
+  p SMALLINT;
+BEGIN
+  FOREACH p IN ARRAY ARRAY[10, 11, 12]::SMALLINT[] LOOP
+    UPDATE public.student_profiles
+      SET power_ids = array_append(power_ids, p) WHERE NOT (p = ANY(power_ids));
+    UPDATE public.cr_profiles
+      SET power_ids = array_append(power_ids, p) WHERE NOT (p = ANY(power_ids));
+    UPDATE public.professor_profiles
+      SET power_ids = array_append(power_ids, p) WHERE NOT (p = ANY(power_ids));
+    UPDATE public.admin_profiles
+      SET power_ids = array_append(power_ids, p) WHERE NOT (p = ANY(power_ids));
+  END LOOP;
+END $$;
+
+ALTER TABLE public.student_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7,8,9,10,11,12]::SMALLINT[];
+ALTER TABLE public.cr_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7,8,9,10,11,12]::SMALLINT[];
+ALTER TABLE public.professor_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7,8,9,10,11,12]::SMALLINT[];
+ALTER TABLE public.admin_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7,8,9,10,11,12]::SMALLINT[];

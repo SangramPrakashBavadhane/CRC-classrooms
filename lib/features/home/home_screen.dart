@@ -3,8 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_theme.dart';
 import '../../core/powers.dart';
 import '../../core/session_provider.dart';
+import '../admin_tools/direct_allotment_page.dart';
+import '../admin_tools/master_override_page.dart';
+import '../admin_tools/room_maintenance_page.dart';
 import '../approvals/approvals_page.dart';
 import '../auth/request_position_page.dart';
+import '../my_classes/my_classes_page.dart';
 import '../requests/my_requests_page.dart';
 import '../requests/request_single_slot_page.dart';
 import '../requests/request_weekly_tt_page.dart';
@@ -31,7 +35,7 @@ class _FeatureOption {
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  static final List<_FeatureOption> _features = [
+  static List<_FeatureOption> get _features => [
     _FeatureOption(
       title: 'View Schedule',
       subtitle: 'Week schedule (defaults to today)',
@@ -80,6 +84,34 @@ class HomeScreen extends ConsumerWidget {
       icon: Icons.badge_outlined,
       requiredAnyPowers: const [AppPowers.requestForPosition],
       pageBuilder: (_) => const RequestPositionPage(),
+    ),
+    _FeatureOption(
+      title: 'My Classes',
+      subtitle: 'View scheduled classes & cancel slots',
+      icon: Icons.class_outlined,
+      requiredAnyPowers: const [AppPowers.manageMyClasses],
+      pageBuilder: (_) => const MyClassesPage(),
+    ),
+    _FeatureOption(
+      title: 'Direct Allotment',
+      subtitle: 'Allot single or weekly room immediately',
+      icon: Icons.bolt_rounded,
+      requiredAnyPowers: const [AppPowers.directAllot],
+      pageBuilder: (_) => const DirectAllotmentPage(),
+    ),
+    _FeatureOption(
+      title: 'Master Override',
+      subtitle: 'Block rooms, cancel classes & notify',
+      icon: Icons.block_rounded,
+      requiredAnyPowers: const [AppPowers.masterOverride],
+      pageBuilder: (_) => const MasterOverridePage(),
+    ),
+    _FeatureOption(
+      title: 'Room Maintenance',
+      subtitle: 'Toggle rooms active / under maintenance',
+      icon: Icons.build_outlined,
+      requiredAnyPowers: const [AppPowers.roomMaintenance],
+      pageBuilder: (_) => const RoomMaintenancePage(),
     ),
   ];
 

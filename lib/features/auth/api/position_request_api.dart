@@ -208,5 +208,84 @@ class PositionRequestApi {
         'professor_profile_id': createdProfile['id'],
       }).eq('id', personId);
     }
+
+    // 4. Notify all approved Admins (non-blocking)
+    await notifyAdmins(
+      title: 'New Position Request: $requestedRole',
+      body:
+          '**$trimmedName** (**$trimmedEmail**) requested the **$requestedRole** '
+          'role with code **$trimmedCode**. Open Approval Page → Positions to review.',
+      relatedTable: requestedRole == 'CR' ? 'cr_profiles' : 'professor_profiles',
+    );
+  }
+
+  /// Inserts non-blocking notification rows for one or more person IDs.
+  /// Wrap variable values in `**...**`; Google Apps Script renders them bold.
+  static Future<void> notifyPersons({
+    required List<String> personIds,
+    required String title,
+    required String body,
+    String? relatedTable,
+    String? relatedId,
+  }) async {
+    try {
+      final uniqueIds = personIds
+          .where((id) => id.isNotEmpty && id != 'guest')
+          .toSet()
+          .toList();
+      if (uniqueIds.isEmpty) return;
+
+      await SupabaseConfig.client.from('notifications').insert([
+        for (final id in uniqueIds)
+          {
+            'person_id': id,
+            'title': title,
+            'body': body,
+            'related_table': relatedTable,
+            'related_id': relatedId,
+            'is_read': false,
+          },
+      ]);
+    } catch (_) {
+      // Never block or fail a booking/approval because of notification errors.
+    }
+  }
+
+  /// Looks up all approved Admins and inserts notification rows for them.
+  static Future<void> notifyAdmins({
+    required String title,
+    required String body,
+    String? relatedTable,
+    String? relatedId,
+  }) async {
+    try {
+      final client = SupabaseConfig.client;
+      final adminProfiles = await client
+          .from('admin_profiles')
+          .select('id')
+          .eq('status', 'APPROVED');
+      final adminProfileIds = (adminProfiles as List<dynamic>)
+          .map((r) => r['id'] as String)
+          .toList();
+      if (adminProfileIds.isEmpty) return;
+
+      final adminPersons = await client
+          .from('persons')
+          .select('id')
+          .inFilter('admin_profile_id', adminProfileIds);
+      final personIds = (adminPersons as List<dynamic>)
+          .map((r) => r['id'] as String)
+          .toList();
+
+      await notifyPersons(
+        personIds: personIds,
+        title: title,
+        body: body,
+        relatedTable: relatedTable,
+        relatedId: relatedId,
+      );
+    } catch (_) {
+      // Non-blocking.
+    }
   }
 }

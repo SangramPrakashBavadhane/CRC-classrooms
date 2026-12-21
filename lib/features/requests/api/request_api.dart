@@ -243,7 +243,7 @@ class RequestApi {
     // Pre-check: room is active and not already occupied/blocked in scheduled_slots
     final roomRow = await client
         .from('rooms')
-        .select('is_active_permanent, room_code')
+        .select('building, is_active_permanent, room_code')
         .eq('id', roomId)
         .single();
     if ((roomRow['is_active_permanent'] as bool?) == false) {
@@ -273,17 +273,34 @@ class RequestApi {
       ...extraInchargeIds.where((id) => id.isNotEmpty),
     }.toList();
 
-    await client.from('requests_singleslot').insert({
-      'requester_person_id': session.personId,
-      'room_id': roomId,
-      'section_id': (sectionId == null || sectionId.isEmpty) ? null : sectionId,
-      'incharge_person_ids': inchargeIds,
-      'target_date': dateStr,
-      'start_time': '${formatMinutesHm(fromMinutes)}:00',
-      'end_time': _pgTime(toMinutes),
-      'purpose': purpose.trim(),
-      'status': 'PENDING',
-    });
+    final inserted = await client
+        .from('requests_singleslot')
+        .insert({
+          'requester_person_id': session.personId,
+          'room_id': roomId,
+          'section_id': (sectionId == null || sectionId.isEmpty) ? null : sectionId,
+          'incharge_person_ids': inchargeIds,
+          'target_date': dateStr,
+          'start_time': '${formatMinutesHm(fromMinutes)}:00',
+          'end_time': _pgTime(toMinutes),
+          'purpose': purpose.trim(),
+          'status': 'PENDING',
+        })
+        .select('id')
+        .single();
+
+    final roomLabel = '${roomRow['building']} ${roomRow['room_code']}';
+    final timeRange =
+        '${formatMinutesHm(fromMinutes)}–${formatMinutesHm(toMinutes)}';
+    await PositionRequestApi.notifyAdmins(
+      title: 'New Single-Slot Room Request',
+      body:
+          '**${session.displayName}** requested **$roomLabel** on **$dateStr** '
+          '(**$timeRange**) for **${purpose.trim()}**. '
+          'Open Approval Page → Single Slots to review.',
+      relatedTable: 'requests_singleslot',
+      relatedId: inserted['id'] as String?,
+    );
   }
 
   /// #6: Submit 1 weekly slot or grouped timetable batch (`ADD`, `PENDING`).
@@ -373,6 +390,15 @@ class RequestApi {
     }).toList();
 
     await client.from('requests_weekly_tt').insert(rows);
+
+    await PositionRequestApi.notifyAdmins(
+      title: 'New Weekly Timetable Request (${slots.length} slot(s))',
+      body:
+          '**${session.displayName}** submitted **${slots.length}** weekly slot(s) '
+          '(e.g. **${slots.first.courseOrSubject}** in **${slots.first.roomLabel}**). '
+          'Open Approval Page → Weekly TT to review.',
+      relatedTable: 'requests_weekly_tt',
+    );
   }
 
   /// #6: Fetch active approved weekly classes for a section + pending removal flags.
@@ -457,19 +483,36 @@ class RequestApi {
       throw Exception('A removal request for this class is already pending.');
     }
 
-    await client.from('requests_weekly_tt').insert({
-      'request_type': 'REMOVE',
-      'target_weekly_allotment_id': weeklyAllotmentId,
-      'requester_person_id': session.personId,
-      'room_id': wa['room_id'],
-      'section_id': wa['section_id'],
-      'incharge_person_ids': wa['incharge_person_ids'],
-      'day_of_week': wa['day_of_week'],
-      'start_time': wa['start_time'],
-      'end_time': wa['end_time'],
-      'course_or_subject': wa['course_or_subject'],
-      'status': 'PENDING',
-    });
+    final inserted = await client
+        .from('requests_weekly_tt')
+        .insert({
+          'request_type': 'REMOVE',
+          'target_weekly_allotment_id': weeklyAllotmentId,
+          'requester_person_id': session.personId,
+          'room_id': wa['room_id'],
+          'section_id': wa['section_id'],
+          'incharge_person_ids': wa['incharge_person_ids'],
+          'day_of_week': wa['day_of_week'],
+          'start_time': wa['start_time'],
+          'end_time': wa['end_time'],
+          'course_or_subject': wa['course_or_subject'],
+          'status': 'PENDING',
+        })
+        .select('id')
+        .single();
+
+    final dayIdx = ((wa['day_of_week'] as num).toInt() - 1).clamp(0, 6);
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    await PositionRequestApi.notifyAdmins(
+      title: 'Weekly Class Removal Request',
+      body:
+          '**${session.displayName}** requested to **REMOVE** '
+          '**${wa['course_or_subject']}** on **${days[dayIdx]}** '
+          '(**${_hm(wa['start_time'] as String)}–${_hm(wa['end_time'] as String)}**). '
+          'Open Approval Page → Weekly TT to review.',
+      relatedTable: 'requests_weekly_tt',
+      relatedId: inserted['id'] as String?,
+    );
   }
 
   /// #4: Fetch all single-slot & weekly requests sent by the logged-in user.

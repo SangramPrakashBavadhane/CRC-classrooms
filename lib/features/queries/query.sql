@@ -376,3 +376,17 @@ ALTER TABLE public.professor_profiles
 
 ALTER TABLE public.admin_profiles
   ALTER COLUMN power_ids SET DEFAULT ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9]::SMALLINT[];
+
+
+--for the email notifications
+
+INSERT INTO public.notifications (person_id, title, body)
+SELECT
+  id,
+  'CRC Gmail Test',
+  'Your Google Apps Script + Supabase email pipeline is working!'
+FROM public.persons
+WHERE email = 'bavadhanesangrampersonal@gmail.com'
+LIMIT 1;
+
+// change hte mail of admin to  my mail_id

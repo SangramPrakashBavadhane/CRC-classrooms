@@ -289,6 +289,17 @@ class ApprovalApi {
       'reviewed_by': _reviewerId(session),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', req.id);
+
+    // 4. Notify requester + co-incharges
+    await PositionRequestApi.notifyPersons(
+      personIds: [req.requesterPersonId, ...req.inchargePersonIds],
+      title: 'Single-Slot Request Approved',
+      body:
+          'Your request for **${req.building} ${req.roomCode}** on **${req.targetDate}** '
+          '(**${req.timeRange}**) for **${req.purpose}** was **APPROVED**.',
+      relatedTable: 'requests_singleslot',
+      relatedId: req.id,
+    );
   }
 
   static Future<void> rejectOrCommentSingleSlot({
@@ -298,12 +309,45 @@ class ApprovalApi {
     required String remark,
   }) async {
     _requireApprovalPower(session);
-    await SupabaseConfig.client.from('requests_singleslot').update({
+    final client = SupabaseConfig.client;
+    final reqRow = await client
+        .from('requests_singleslot')
+        .select('requester_person_id, room_id, target_date, start_time, end_time, purpose')
+        .eq('id', requestId)
+        .maybeSingle();
+
+    await client.from('requests_singleslot').update({
       'status': status,
       'remark': remark.trim().isEmpty ? null : remark.trim(),
       'reviewed_by': _reviewerId(session),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', requestId);
+
+    if (reqRow != null) {
+      final isAlt = status == 'ALT_ROOM_OFFERED';
+      final roomRow = await client
+          .from('rooms')
+          .select('building, room_code')
+          .eq('id', reqRow['room_id'])
+          .maybeSingle();
+      final roomLabel = roomRow == null
+          ? '-'
+          : '${roomRow['building']} ${roomRow['room_code']}';
+      final timeRange =
+          '${_hm(reqRow['start_time'] as String)}–${_hm(reqRow['end_time'] as String)}';
+      await PositionRequestApi.notifyPersons(
+        personIds: [reqRow['requester_person_id'] as String],
+        title: isAlt
+            ? 'Alternate Room Suggested'
+            : 'Single-Slot Request Rejected',
+        body:
+            'Your request for **$roomLabel** on **${reqRow['target_date']}** '
+            '(**$timeRange**) for **${reqRow['purpose']}** was updated to **$status**.'
+            '${remark.trim().isNotEmpty ? '\nAdmin comment: **${remark.trim()}**' : ''}',
+        relatedTable: 'requests_singleslot',
+        relatedId: requestId,
+      );
+    }
   }
 
   // =========================================================================
@@ -451,6 +495,26 @@ class ApprovalApi {
       'reviewed_by': _reviewerId(session),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', slot.id);
+
+    final reqRow = await client
+        .from('requests_weekly_tt')
+        .select('requester_person_id')
+        .eq('id', slot.id)
+        .maybeSingle();
+    if (reqRow != null) {
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      final dayLabel = days[(slot.dayOfWeek - 1).clamp(0, 6)];
+      await PositionRequestApi.notifyPersons(
+        personIds: [reqRow['requester_person_id'] as String],
+        title: 'Weekly Timetable Request Approved',
+        body:
+            'Your **${slot.requestType}** request for **${slot.subject}** '
+            'in **${slot.roomLabel}** on **$dayLabel** (**${slot.timeRange}**) '
+            'was **APPROVED**.',
+        relatedTable: 'requests_weekly_tt',
+        relatedId: slot.id,
+      );
+    }
   }
 
   static Future<void> approveWeeklyBatch({
@@ -467,11 +531,34 @@ class ApprovalApi {
     required String requestId,
   }) async {
     _requireApprovalPower(session);
-    await SupabaseConfig.client.from('requests_weekly_tt').update({
+    final client = SupabaseConfig.client;
+    final reqRow = await client
+        .from('requests_weekly_tt')
+        .select('requester_person_id, request_type, course_or_subject, day_of_week, start_time, end_time')
+        .eq('id', requestId)
+        .maybeSingle();
+
+    await client.from('requests_weekly_tt').update({
       'status': 'REJECTED',
       'reviewed_by': _reviewerId(session),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', requestId);
+
+    if (reqRow != null) {
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      final dayLabel = days[((reqRow['day_of_week'] as num).toInt() - 1).clamp(0, 6)];
+      final timeRange =
+          '${_hm(reqRow['start_time'] as String)}–${_hm(reqRow['end_time'] as String)}';
+      await PositionRequestApi.notifyPersons(
+        personIds: [reqRow['requester_person_id'] as String],
+        title: 'Weekly Timetable Request Rejected',
+        body:
+            'Your **${reqRow['request_type']}** request for **${reqRow['course_or_subject']}** '
+            'on **$dayLabel** (**$timeRange**) was **REJECTED**.',
+        relatedTable: 'requests_weekly_tt',
+        relatedId: requestId,
+      );
+    }
   }
 
   static Future<void> rejectWeeklyBatch({
@@ -479,7 +566,15 @@ class ApprovalApi {
     required String batchId,
   }) async {
     _requireApprovalPower(session);
-    await SupabaseConfig.client
+    final client = SupabaseConfig.client;
+    final pendingRows = await client
+        .from('requests_weekly_tt')
+        .select('requester_person_id')
+        .eq('batch_id', batchId)
+        .eq('status', 'PENDING');
+    final rowsList = (pendingRows as List<dynamic>).cast<Map<String, dynamic>>();
+
+    await client
         .from('requests_weekly_tt')
         .update({
           'status': 'REJECTED',
@@ -488,6 +583,21 @@ class ApprovalApi {
         })
         .eq('batch_id', batchId)
         .eq('status', 'PENDING');
+
+    final requesters = rowsList
+        .map((r) => r['requester_person_id'] as String)
+        .toSet()
+        .toList();
+    if (requesters.isNotEmpty) {
+      await PositionRequestApi.notifyPersons(
+        personIds: requesters,
+        title: 'Weekly Timetable Batch Rejected',
+        body:
+            'Your submitted weekly timetable batch (**${rowsList.length}** slot(s)) '
+            'was **REJECTED** by Admin.',
+        relatedTable: 'requests_weekly_tt',
+      );
+    }
   }
 
   // =========================================================================
@@ -576,10 +686,31 @@ class ApprovalApi {
   }) async {
     _requireApprovalPower(session);
     final table = roleType == 'CR' ? 'cr_profiles' : 'professor_profiles';
-    await SupabaseConfig.client
+    final fkColumn = roleType == 'CR' ? 'cr_profile_id' : 'professor_profile_id';
+    final status = approve ? 'APPROVED' : 'REJECTED';
+    final client = SupabaseConfig.client;
+
+    await client
         .from(table)
-        .update({'status': approve ? 'APPROVED' : 'REJECTED'})
+        .update({'status': status})
         .eq('id', profileId);
+
+    final personRow = await client
+        .from('persons')
+        .select('id')
+        .eq(fkColumn, profileId)
+        .maybeSingle();
+    if (personRow != null) {
+      await PositionRequestApi.notifyPersons(
+        personIds: [personRow['id'] as String],
+        title: 'Position Request $status',
+        body:
+            'Your **$roleType** position request was **$status**.'
+            '${approve ? '\nYou can now log in using your **name** and **access code**.' : ''}',
+        relatedTable: table,
+        relatedId: profileId,
+      );
+    }
   }
 
   static int _toMinutes(String pgTime) {

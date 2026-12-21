@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/app_theme.dart';
+import '../../../core/powers.dart';
 import '../../../core/session_provider.dart';
+import '../admin_tools/api/room_maintenance_api.dart';
 import 'api/find_appropriate_rooms.dart';
 import 'api/rooms_with_date_and_building.dart';
 
@@ -108,6 +110,14 @@ class _ViewSchedulePageState extends ConsumerState<ViewSchedulePage> {
     _CellStatus status,
     ScheduleTimeSlot? slot,
   ) {
+    final session = ref.read(sessionProvider);
+    if (slot != null &&
+        (status == _CellStatus.occupied || status == _CellStatus.blocked) &&
+        session.hasPower(AppPowers.viewSlotDetails)) {
+      _openSlotDetailsDialog(room, slot, session);
+      return;
+    }
+
     final window =
         '${formatMinutesHm(halfStartMin)}–${formatMinutesHm(halfStartMin + 30)}';
     final msg = switch (status) {
@@ -125,6 +135,113 @@ class _ViewSchedulePageState extends ConsumerState<ViewSchedulePage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _openSlotDetailsDialog(
+    ClassroomSchedule room,
+    ScheduleTimeSlot slot,
+    SessionState session,
+  ) async {
+    final canAdminCancel = session.hasPower(AppPowers.roomMaintenance);
+    final roomLabel = '${room.building} ${room.roomCode}';
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => FutureBuilder<SlotDetails>(
+        future: RoomsWithDateAndBuildingApi.fetchSlotDetails(
+          session: session,
+          slotId: slot.slotId,
+        ),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const AlertDialog(
+              content: SizedBox(
+                height: 72,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            );
+          }
+          if (snapshot.hasError) {
+            return AlertDialog(
+              title: Text(roomLabel),
+              content: Text(
+                snapshot.error.toString().replaceFirst('Exception: ', ''),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Close'),
+                ),
+              ],
+            );
+          }
+
+          final d = snapshot.data!;
+          return AlertDialog(
+            title: Text('$roomLabel · ${d.sourceType}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  d.courseOrPurpose,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text('Date: ${d.slotDate}'),
+                Text('Time: ${d.timeRange}'),
+                Text('Section: ${d.sectionLabel}'),
+                Text('In-charge: ${d.inchargeNames}'),
+                Text('Organizer: ${d.organizerName}'),
+              ],
+            ),
+            actions: [
+              if (canAdminCancel)
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: Colors.red),
+                  onPressed: () async {
+                    Navigator.of(ctx).pop();
+                    try {
+                      await RoomMaintenanceApi.cancelScheduledSlot(
+                        session: session,
+                        slotId: d.slotId,
+                        roomLabel: roomLabel,
+                        timeRange: d.timeRange,
+                      );
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Cancelled slot in $roomLabel (${d.timeRange}).',
+                          ),
+                        ),
+                      );
+                      _fetchSchedule();
+                    } catch (e) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            e.toString().replaceFirst('Exception: ', ''),
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  child: const Text('Cancel Slot'),
+                ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   @override

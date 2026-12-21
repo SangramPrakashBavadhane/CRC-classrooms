@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import '../../../core/powers.dart';
 import '../../../core/session_provider.dart';
 import '../../../core/supabase_config.dart';
+import '../../auth/api/position_request_api.dart';
 
 /// Current date & time in IST (Asia/Kolkata, UTC+05:30).
 DateTime currentIstNow() =>
@@ -10,6 +11,29 @@ DateTime currentIstNow() =>
 DateTime currentIstDate() {
   final ist = currentIstNow();
   return DateTime(ist.year, ist.month, ist.day);
+}
+
+/// Detailed info for a single occupied/blocked slot (Power 12: `view_slot_details`).
+class SlotDetails {
+  final String slotId;
+  final String courseOrPurpose;
+  final String sourceType;
+  final String slotDate;
+  final String timeRange;
+  final String sectionLabel;
+  final String inchargeNames;
+  final String organizerName;
+
+  const SlotDetails({
+    required this.slotId,
+    required this.courseOrPurpose,
+    required this.sourceType,
+    required this.slotDate,
+    required this.timeRange,
+    required this.sectionLabel,
+    required this.inchargeNames,
+    required this.organizerName,
+  });
 }
 
 /// One booked or blocked time window inside a classroom (no personal details).
@@ -199,6 +223,58 @@ class RoomsWithDateAndBuildingApi {
       buildings: buildings,
       roomsByBuilding: roomsByBuilding,
       classrooms: filtered,
+    );
+  }
+
+  /// Fetches private details for one slot (gated by Power 12: `view_slot_details`).
+  static Future<SlotDetails> fetchSlotDetails({
+    required SessionState session,
+    required String slotId,
+  }) async {
+    if (!session.hasPower(AppPowers.viewSlotDetails)) {
+      throw Exception('Permission denied: view_slot_details power required.');
+    }
+
+    final client = SupabaseConfig.client;
+    final res = await Future.wait<dynamic>(<Future<dynamic>>[
+      client
+          .from('scheduled_slots')
+          .select(
+            'id, slot_date, start_time, end_time, source_type, course_or_purpose, '
+            'section_id, incharge_person_ids, organizer_person_id',
+          )
+          .eq('id', slotId)
+          .single(),
+      client.from('persons').select('id, full_name'),
+      PositionRequestApi.fetchLookups(),
+    ]);
+
+    final row = res[0] as Map<String, dynamic>;
+    final personRows = (res[1] as List<dynamic>).cast<Map<String, dynamic>>();
+    final lookups = res[2] as PositionFormLookups;
+
+    final personById = {
+      for (final p in personRows) p['id'] as String: p['full_name'] as String,
+    };
+    final secById = {for (final s in lookups.sections) s.id: s.label};
+
+    final inchargeIds = (row['incharge_person_ids'] as List<dynamic>? ?? [])
+        .cast<String>();
+    final inchargeNames = inchargeIds
+        .map((id) => personById[id] ?? 'Unknown')
+        .join(', ');
+
+    return SlotDetails(
+      slotId: row['id'] as String,
+      courseOrPurpose: (row['course_or_purpose'] as String?) ?? '-',
+      sourceType: (row['source_type'] as String?) ?? 'SINGLE',
+      slotDate: (row['slot_date'] as String?) ?? '-',
+      timeRange:
+          '${_formatHm((row['start_time'] as String?) ?? '00:00:00')}–'
+          '${_formatHm((row['end_time'] as String?) ?? '00:00:00')}',
+      sectionLabel: secById[row['section_id']] ?? 'General / No Section',
+      inchargeNames: inchargeNames.isEmpty ? '-' : inchargeNames,
+      organizerName: personById[row['organizer_person_id']] ?? '-',
     );
   }
 
