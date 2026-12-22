@@ -1,0 +1,19 @@
+name: Daily 7-Day Rollover (12:05 AM IST)
+
+on:
+  schedule:
+    # 18:35 UTC = 12:05 AM IST every day
+    - cron: '35 18 * * *'
+  workflow_dispatch: # Allows manual testing from the GitHub Actions tab
+
+jobs:
+  rollover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call rollover_scheduled_slots RPC
+        run: |
+          curl --fail-with-body -X POST "${{ secrets.SUPABASE_URL }}/rest/v1/rpc/rollover_scheduled_slots" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d '{}'
