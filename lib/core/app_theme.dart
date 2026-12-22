@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Global design system based on `ui_theme_design_system_guide.md`:
 /// Modern Soft-EdTech / Pastel-Vibrant Bento UI.
@@ -109,62 +108,66 @@ class AppTheme {
       surface: surfaceWhite,
     );
 
-    final caveatFamily = GoogleFonts.caveatBrush().fontFamily;
-    final baseTextTheme = GoogleFonts.caveatBrushTextTheme(
-      const TextTheme(
-        headlineSmall: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          color: textPrimary,
-        ),
-        titleLarge: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          color: textPrimary,
-        ),
-        titleMedium: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: textPrimary,
-        ),
-        titleSmall: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: textPrimary,
-        ),
-        bodyMedium: TextStyle(
-          fontSize: 14,
-          color: textSecondary,
-        ),
-        bodySmall: TextStyle(
-          fontSize: 12,
-          color: textMuted,
-        ),
+    const baseTextTheme = TextTheme(
+      headlineSmall: TextStyle(
+        fontFamily: 'Google Sans',
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
+        color: textPrimary,
+      ),
+      titleLarge: TextStyle(
+        fontFamily: 'Google Sans',
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        color: textPrimary,
+      ),
+      titleMedium: TextStyle(
+        fontFamily: 'Google Sans',
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: textPrimary,
+      ),
+      titleSmall: TextStyle(
+        fontFamily: 'Google Sans',
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: textPrimary,
+      ),
+      bodyMedium: TextStyle(
+        fontFamily: 'Google Sans',
+        fontSize: 14,
+        color: textSecondary,
+      ),
+      bodySmall: TextStyle(
+        fontFamily: 'Google Sans',
+        fontSize: 12,
+        color: textMuted,
       ),
     );
 
     return ThemeData(
       useMaterial3: true,
-      fontFamily: caveatFamily,
+      fontFamily: 'Google Sans',
       colorScheme: baseScheme.copyWith(
         primary: primaryNavy,
         secondary: primaryTeal,
         surface: surfaceWhite,
       ),
       scaffoldBackgroundColor: canvasBg,
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         backgroundColor: surfaceWhite,
         foregroundColor: textPrimary,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0.5,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.caveatBrush(
+        titleTextStyle: TextStyle(
+          fontFamily: 'Google Sans',
           fontSize: 20,
           fontWeight: FontWeight.w700,
           color: textPrimary,
         ),
-        shape: const Border(
+        shape: Border(
           bottom: BorderSide(color: borderLight, width: 1),
         ),
       ),

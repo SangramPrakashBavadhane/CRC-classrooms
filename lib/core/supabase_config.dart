@@ -6,13 +6,27 @@ class SupabaseConfig {
   static SupabaseClient get client => Supabase.instance.client;
 
   static Future<void> initialize() async {
-    await dotenv.load(fileName: '.env');
+    const defineUrl = String.fromEnvironment('SUPABASE_URL');
+    const defineAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
-    final url = dotenv.env['SUPABASE_URL']?.trim() ?? '';
-    final anonKey = dotenv.env['SUPABASE_ANON_KEY']?.trim() ?? '';
+    var url = defineUrl.trim();
+    var anonKey = defineAnonKey.trim();
 
     if (url.isEmpty || anonKey.isEmpty) {
-      throw Exception('Missing SUPABASE_URL or SUPABASE_ANON_KEY in .env');
+      try {
+        await dotenv.load(fileName: '.env');
+        url = dotenv.env['SUPABASE_URL']?.trim() ?? '';
+        anonKey = dotenv.env['SUPABASE_ANON_KEY']?.trim() ?? '';
+      } catch (_) {
+        // Ignore missing assets/.env when running on web hosts that block dotfiles
+      }
+    }
+
+    if (url.isEmpty || anonKey.isEmpty) {
+      throw Exception(
+        'Missing SUPABASE_URL or SUPABASE_ANON_KEY. '
+        'Build with --dart-define-from-file=.env or include .env locally.',
+      );
     }
 
     await Supabase.initialize(
