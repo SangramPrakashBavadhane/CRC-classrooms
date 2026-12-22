@@ -1,4 +1,4 @@
-/// Exact 12 descriptive powers matching `public.powers` (IDs 1..12).
+/// Exact 14 descriptive powers matching `public.powers` (IDs 1..14).
 class AppPowers {
   static const String viewSchedule = 'view_schedule'; // 1
   static const String findAvailableRooms = 'find_available_rooms'; // 2
@@ -12,6 +12,8 @@ class AppPowers {
   static const String masterOverride = 'master_override'; // 10
   static const String roomMaintenance = 'room_maintenance'; // 11
   static const String viewSlotDetails = 'view_slot_details'; // 12
+  static const String changeEmail = 'change_email'; // 13
+  static const String changeAccessCode = 'change_access_code'; // 14
 
   /// Maps DB numeric ID -> power_name so profile `power_ids` resolve cleanly.
   static const Map<int, String> idToName = {
@@ -27,6 +29,8 @@ class AppPowers {
     10: masterOverride,
     11: roomMaintenance,
     12: viewSlotDetails,
+    13: changeEmail,
+    14: changeAccessCode,
   };
 
   /// Human-readable label for Profile screen.
@@ -43,5 +47,7 @@ class AppPowers {
     masterOverride: 'Master Override',
     roomMaintenance: 'Room Maintenance',
     viewSlotDetails: 'View Slot Details',
+    changeEmail: 'Change Email',
+    changeAccessCode: 'Change Access Code',
   };
 }

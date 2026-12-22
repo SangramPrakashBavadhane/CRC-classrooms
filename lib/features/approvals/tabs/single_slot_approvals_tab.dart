@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/app_theme.dart';
 import '../../../core/session_provider.dart';
 import '../api/approval_api.dart';
 
@@ -209,18 +210,19 @@ class _SingleSlotApprovalsTabState
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (_, index) {
                     final req = _requests[index];
-                    return Card(
-                      elevation: 1,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
+                    return Container(
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceWhite,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
                           color: req.hasConflict
-                              ? Colors.orange.shade300
-                              : Colors.grey.shade200,
+                              ? AppTheme.amberBorder
+                              : AppTheme.borderLight,
                         ),
+                        boxShadow: const [AppTheme.softCardShadow],
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -232,28 +234,29 @@ class _SingleSlotApprovalsTabState
                                     style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
+                                      color: AppTheme.textPrimary,
                                     ),
                                   ),
                                 ),
                                 if (req.hasConflict)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
+                                      horizontal: 10,
                                       vertical: 3,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Colors.orange.shade50,
-                                      borderRadius: BorderRadius.circular(12),
+                                      color: AppTheme.amberBg,
+                                      borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
-                                        color: Colors.orange.shade300,
+                                        color: AppTheme.amberBorder,
                                       ),
                                     ),
-                                    child: Text(
+                                    child: const Text(
                                       'Slot Conflict',
                                       style: TextStyle(
                                         fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.orange.shade900,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.amberIcon,
                                       ),
                                     ),
                                   ),

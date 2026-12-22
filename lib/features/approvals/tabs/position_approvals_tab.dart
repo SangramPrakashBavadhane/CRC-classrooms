@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/app_theme.dart';
 import '../../../core/session_provider.dart';
 import '../api/approval_api.dart';
 
@@ -163,15 +164,18 @@ class _PositionApprovalsTabState extends ConsumerState<PositionApprovalsTab> {
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.indigo.shade50,
-                                    borderRadius: BorderRadius.circular(12),
+                                    color: AppTheme.purpleBg,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: AppTheme.purpleBorder,
+                                    ),
                                   ),
                                   child: Text(
                                     req.roleType,
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      color: Colors.indigo.shade800,
+                                      color: AppTheme.purpleIcon,
                                     ),
                                   ),
                                 ),

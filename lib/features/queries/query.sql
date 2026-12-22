@@ -390,3 +390,40 @@ WHERE email = 'bavadhanesangrampersonal@gmail.com'
 LIMIT 1;
 
 // change hte mail of admin to  my mail_id
+
+
+
+
+-- 1. Register Powers 13 & 14
+INSERT INTO public.powers (id, power_name, description) VALUES
+  (13, 'change_email',       'Update own email address in persons table'),
+  (14, 'change_access_code', 'Update own CR / Professor / Admin login code')
+ON CONFLICT (id) DO UPDATE
+SET power_name  = EXCLUDED.power_name,
+    description = EXCLUDED.description;
+
+-- 2. Grant Powers 13 & 14 to existing profiles & update defaults
+DO $$
+DECLARE
+  p SMALLINT;
+BEGIN
+  FOREACH p IN ARRAY ARRAY[13, 14]::SMALLINT[] LOOP
+    UPDATE public.student_profiles
+      SET power_ids = array_append(power_ids, p) WHERE NOT (p = ANY(power_ids));
+    UPDATE public.cr_profiles
+      SET power_ids = array_append(power_ids, p) WHERE NOT (p = ANY(power_ids));
+    UPDATE public.professor_profiles
+      SET power_ids = array_append(power_ids, p) WHERE NOT (p = ANY(power_ids));
+    UPDATE public.admin_profiles
+      SET power_ids = array_append(power_ids, p) WHERE NOT (p = ANY(power_ids));
+  END LOOP;
+END $$;
+
+ALTER TABLE public.student_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7,8,9,10,11,12,13,14]::SMALLINT[];
+ALTER TABLE public.cr_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7,8,9,10,11,12,13,14]::SMALLINT[];
+ALTER TABLE public.professor_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7,8,9,10,11,12,13,14]::SMALLINT[];
+ALTER TABLE public.admin_profiles
+  ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7,8,9,10,11,12,13,14]::SMALLINT[];

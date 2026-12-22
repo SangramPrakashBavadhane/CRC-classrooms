@@ -355,29 +355,56 @@ class _FindAvailableRoomsPageState
                             ),
                           for (final r in rooms)
                             Card(
+                              margin: const EdgeInsets.only(bottom: 10),
                               child: ListTile(
-                                title: Text('${r.building} · Room ${r.roomCode}'),
+                                leading: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.emeraldBg,
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: const Icon(
+                                    Icons.meeting_room_outlined,
+                                    color: AppTheme.emeraldIcon,
+                                    size: 20,
+                                  ),
+                                ),
+                                title: Text(
+                                  '${r.building} · Room ${r.roomCode}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                ),
                                 subtitle: Text(
                                   '${r.floorNumber == 0 ? 'Ground Floor' : 'Floor ${r.floorNumber}'} · Capacity ${r.capacity}',
+                                  style: const TextStyle(
+                                    color: AppTheme.textMuted,
+                                    fontSize: 12,
+                                  ),
                                 ),
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
+                                        horizontal: 10,
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
                                         color: AppTheme.statusFreeBg,
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: AppTheme.emeraldBorder,
+                                        ),
                                       ),
                                       child: const Text(
                                         'Free',
                                         style: TextStyle(
                                           color: AppTheme.statusFree,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 11,
                                         ),
                                       ),
                                     ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/app_theme.dart';
 import '../../../core/session_provider.dart';
 import '../api/approval_api.dart';
 
@@ -89,20 +90,20 @@ class _WeeklyTtApprovalsTabState extends ConsumerState<WeeklyTtApprovalsTab> {
   Widget _buildTypePill(String requestType) {
     final isRemove = requestType == 'REMOVE';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        color: isRemove ? Colors.red.shade50 : Colors.blue.shade50,
+        color: isRemove ? AppTheme.roseBg : AppTheme.blueBg,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isRemove ? Colors.red.shade200 : Colors.blue.shade200,
+          color: isRemove ? AppTheme.roseBorder : AppTheme.blueBorder,
         ),
       ),
       child: Text(
         requestType,
         style: TextStyle(
           fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: isRemove ? Colors.red.shade800 : Colors.blue.shade800,
+          fontWeight: FontWeight.w700,
+          color: isRemove ? AppTheme.roseIcon : AppTheme.blueIcon,
         ),
       ),
     );

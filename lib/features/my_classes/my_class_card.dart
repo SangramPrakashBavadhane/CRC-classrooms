@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_theme.dart';
+
 /// UI model representing one scheduled class row from `scheduled_slots`.
 class MyClassItem {
   final String slotId;
@@ -113,32 +115,32 @@ class MyClassCard extends StatelessWidget {
     if (item.isToggledOff) {
       return _pill(
         label: 'Cancelled',
-        bg: Colors.red.shade50,
-        border: Colors.red.shade300,
-        fg: Colors.red.shade800,
+        bg: AppTheme.roseBg,
+        border: AppTheme.roseBorder,
+        fg: AppTheme.roseIcon,
       );
     }
     if (_isCompleted) {
       return _pill(
         label: 'Completed',
-        bg: Colors.grey.shade200,
-        border: Colors.grey.shade400,
-        fg: Colors.grey.shade800,
+        bg: AppTheme.surfaceMuted,
+        border: AppTheme.borderLight,
+        fg: AppTheme.textSecondary,
       );
     }
     if (_isLive) {
       return _pill(
         label: 'Live Now',
-        bg: Colors.green.shade50,
-        border: Colors.green.shade300,
-        fg: Colors.green.shade800,
+        bg: AppTheme.emeraldBg,
+        border: AppTheme.emeraldBorder,
+        fg: AppTheme.emeraldIcon,
       );
     }
     return _pill(
       label: 'Scheduled',
-      bg: Colors.blue.shade50,
-      border: Colors.blue.shade200,
-      fg: Colors.blue.shade800,
+      bg: AppTheme.blueBg,
+      border: AppTheme.blueBorder,
+      fg: AppTheme.blueIcon,
     );
   }
 
@@ -170,25 +172,27 @@ class MyClassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final canCancel = !item.isToggledOff && !_isCompleted && !busy;
 
-    return Card(
-      elevation: item.isToggledOff || _isCompleted ? 0 : 1,
-      color: item.isToggledOff
-          ? const Color(0xFFFFF5F5)
-          : _isCompleted
-              ? Colors.grey.shade50
-              : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
+    return Container(
+      decoration: BoxDecoration(
+        color: item.isToggledOff
+            ? const Color(0xFFFFF5F5)
+            : _isCompleted
+                ? AppTheme.surfaceMuted
+                : AppTheme.surfaceWhite,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
           color: item.isToggledOff
-              ? Colors.red.shade200
+              ? AppTheme.roseBorder
               : _isLive
-                  ? Colors.green.shade300
-                  : Colors.grey.shade200,
+                  ? AppTheme.emeraldBorder
+                  : AppTheme.borderLight,
         ),
+        boxShadow: item.isToggledOff || _isCompleted
+            ? null
+            : const [AppTheme.softCardShadow],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -258,8 +262,9 @@ class MyClassCard extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red.shade700,
-                    side: BorderSide(color: Colors.red.shade300),
+                    backgroundColor: const Color(0xFFFEF2F2),
+                    foregroundColor: AppTheme.roseIcon,
+                    side: const BorderSide(color: AppTheme.roseBorder),
                   ),
                   onPressed:
                       canCancel ? () => _showCancelWarningDialog(context) : null,

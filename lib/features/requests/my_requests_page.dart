@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/app_theme.dart';
 import '../../core/session_provider.dart';
 import 'api/request_api.dart';
 import 'request_single_slot_page.dart';
@@ -55,6 +56,35 @@ class _MyRequestsPageState extends ConsumerState<MyRequestsPage> {
         _loading = false;
       });
     }
+  }
+
+  Widget _statusPill(String status) {
+    final (Color bg, Color border, Color fg) = switch (status) {
+      'APPROVED' => (
+          AppTheme.emeraldBg,
+          AppTheme.emeraldBorder,
+          AppTheme.emeraldIcon,
+        ),
+      'REJECTED' => (AppTheme.roseBg, AppTheme.roseBorder, AppTheme.roseIcon),
+      'ALT_ROOM_OFFERED' => (
+          AppTheme.blueBg,
+          AppTheme.blueBorder,
+          AppTheme.blueIcon,
+        ),
+      _ => (AppTheme.amberBg, AppTheme.amberBorder, AppTheme.amberIcon),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: border),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+      ),
+    );
   }
 
   @override
@@ -115,10 +145,7 @@ class _MyRequestsPageState extends ConsumerState<MyRequestsPage> {
                                       ),
                                     ),
                                   ),
-                                  Chip(
-                                    label: Text(req.status),
-                                    visualDensity: VisualDensity.compact,
-                                  ),
+                                  _statusPill(req.status),
                                 ],
                               ),
                               const SizedBox(height: 4),
@@ -188,10 +215,7 @@ class _MyRequestsPageState extends ConsumerState<MyRequestsPage> {
                             '${w.subject} · ${w.sectionLabel}'
                             '${w.remark != null ? '\nComment: ${w.remark}' : ''}',
                           ),
-                          trailing: Chip(
-                            label: Text(w.status),
-                            visualDensity: VisualDensity.compact,
-                          ),
+                          trailing: _statusPill(w.status),
                         ),
                       ),
                   ],
