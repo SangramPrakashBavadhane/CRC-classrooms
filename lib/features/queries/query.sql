@@ -427,3 +427,7 @@ ALTER TABLE public.professor_profiles
   ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7,8,9,10,11,12,13,14]::SMALLINT[];
 ALTER TABLE public.admin_profiles
   ALTER COLUMN power_ids SET DEFAULT ARRAY[1,2,3,4,5,6,7,8,9,10,11,12,13,14]::SMALLINT[];
+
+
+  // disabling the 7 day rool in supabse ,a nd giving it to githib
+  
